@@ -1,11 +1,11 @@
 #include "TextureBuilder.h"
 #include "Model_3DS.h"
 #include "GLTexture.h"
-#include <glut.h>
+#include <GL/glut.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <windows.h>
+#include "platform_compat.h"
 #include<time.h>
 #include <iostream>
 #include<string> 
@@ -77,27 +77,27 @@ public:
 		z = _z;
 	}
 
-	Vector3f operator+(Vector3f& v) {
+	Vector3f operator+(const Vector3f& v) const {
 		return Vector3f(x + v.x, y + v.y, z + v.z);
 	}
 
-	Vector3f operator-(Vector3f& v) {
+	Vector3f operator-(const Vector3f& v) const {
 		return Vector3f(x - v.x, y - v.y, z - v.z);
 	}
 
-	Vector3f operator*(float n) {
+	Vector3f operator*(float n) const {
 		return Vector3f(x * n, y * n, z * n);
 	}
 
-	Vector3f operator/(float n) {
+	Vector3f operator/(float n) const {
 		return Vector3f(x / n, y / n, z / n);
 	}
 
-	Vector3f unit() {
+	Vector3f unit() const {
 		return *this / sqrt(x * x + y * y + z * z);
 	}
 
-	Vector3f cross(Vector3f v) {
+	Vector3f cross(const Vector3f& v) const {
 		return Vector3f(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x);
 	}
 };
@@ -1109,31 +1109,31 @@ void myReshape(int w, int h)
 //=======================================================================
 void LoadAssets()
 {
-	model_tree.Load("Models/tree/Tree1.3ds");
-	model_house.Load("Models/house/Casa 29.3ds");
-	targetHouse.Load("Models/game/casa 4.3ds");
+	model_tree.Load("models/tree/Tree1.3ds");
+	model_house.Load("models/house/Casa 29.3ds");
+	targetHouse.Load("models/game/casa 4.3ds");
 	halloweenHouse.Load("models/game/VilageHouse_3DS.3DS");
-	car.Load("Models/Game/Crysler_new_yorker_1980.3DS");
-	car2.Load("Models/Game2/Crysler_new_yorker_1980.3DS");
-	gasPowerup.Load("Models/Game/gasContain.3DS");
-	blockade.Load("Models/Game/RoadBlockade_01.3DS");
-	candyPowerup.Load("Models/Game/CandyCane3DS.3DS");
-	cone.Load("Models/Game/cone_3ds.3DS");
-	deadTree.Load("Models/Game/deadtree.3DS");
-	regularTree.Load("Models/Game/Tree1.3DS");
-	ghost.Load("Models/Game/ghost01.3DS");
-	pumpkin.Load("Models/Game/Pumpkin3DS.3DS");
-	skull.Load("Models/Game/skull.3DS");
-	fence.Load("Models/Game/fence_01_3ds.3DS");
-	road.Load("Models/Game/HwRoad.3DS");
+	car.Load("models/Game/Crysler_new_yorker_1980.3DS");
+	car2.Load("models/Game2/Crysler_new_yorker_1980.3DS");
+	gasPowerup.Load("models/Game/gasContain.3DS");
+	blockade.Load("models/Game/RoadBlockade_01.3DS");
+	candyPowerup.Load("models/Game/CandyCane3DS.3DS");
+	cone.Load("models/Game/cone_3ds.3DS");
+	deadTree.Load("models/Game/deadtree.3DS");
+	regularTree.Load("models/Game/Tree1.3DS");
+	ghost.Load("models/Game/ghost01.3DS");
+	pumpkin.Load("models/Game/Pumpkin3DS.3DS");
+	skull.Load("models/Game/skull.3DS");
+	fence.Load("models/Game/fence_01_3ds.3DS");
+	road.Load("models/Game/HwRoad.3DS");
 
 	// Loading texture files
-	tex_ground.Load("Textures/ground.bmp");
-	tex_ground2.Load("Textures/Asphalt.bmp");
+	tex_ground.Load("textures/ground.bmp");
+	tex_ground2.Load("textures/Asphalt.bmp");
 
-	loadBMP(&tex, "Textures/blu-sky-3.bmp", true);
+	loadBMP(&tex, "textures/blu-sky-3.bmp", true);
 
-	loadBMP(&tex2, "Textures/night sky.bmp", true);
+	loadBMP(&tex2, "textures/night sky.bmp", true);
 }
 
 void Anim()
@@ -1275,7 +1275,7 @@ void timer(int val)//timer animation function, allows the user to pass an intege
 //=======================================================================
 // Main Function
 //=======================================================================
-void main(int argc, char** argv)
+int main(int argc, char** argv)
 {
 	glutInit(&argc, argv);
 	glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
@@ -1296,4 +1296,5 @@ void main(int argc, char** argv)
 	glEnable(GL_COLOR_MATERIAL);
 	glShadeModel(GL_SMOOTH);
 	glutMainLoop();
+	return 0;
 }

@@ -81,7 +81,10 @@
 #include "Model_3DS.h"
 
 #include <math.h>			// Header file for the math library
-#include <gl\gl.h>			// Header file for the OpenGL32 library
+#include <cstring>
+#include <GL/gl.h>
+#include <GL/glu.h>
+// Header file for the OpenGL32 library
 
 // The chunk's id numbers
 #define MAIN3DS				0x4D4D
@@ -157,7 +160,8 @@ Model_3DS::Model_3DS()
 
 	// Set up the path
 	path = new char[80];
-	sprintf_s(path, sizeof(path), "");
+	// Initialize path to empty
+	if (path && 80 > 0) path[0] = '\0';
 
 	// Zero out our counters for MFC
 	numObjects = 0;

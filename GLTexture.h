@@ -37,12 +37,12 @@
 #ifndef GLTEXTURE_H
 #define GLTEXTURE_H
 
-#include <windows.h>		// Header File For Windows
-#include <gl\gl.h>			// Header File For The OpenGL32 Library
-#include <gl\glu.h>			// Header File For The GLu32 Library
-#include "GLAUX.H"		// Header File For The Glaux Library
+#include "platform_compat.h"
+#include <GL/gl.h>            // Header File For The OpenGL32 Library
+#include <GL/glu.h>           // Header File For The GLu32 Library
 
-#pragma comment(lib, "glaux")
+// Resource helpers (LoadFromResource / LoadBMPResource / LoadTGAResource)
+// are Windows-only. File-based loaders will be used on other platforms.
 
 class GLTexture  
 {
@@ -53,9 +53,13 @@ public:
 	int height;										// Texture's height
 	void Use();										// Binds the texture for use
 	void BuildColorTexture(unsigned char r, unsigned char g, unsigned char b);	// Sometimes we want a texture of uniform color
-	void LoadTGAResource(char *name);				// Load a targa from the resources
-	void LoadBMPResource(char *name);				// Load a bitmap from the resources
-	void LoadFromResource(char *name);				// Load the texture from a resource
+#ifdef _WIN32
+	void LoadTGAResource(char *name);				// Load a targa from the resources (Windows-only)
+	void LoadBMPResource(char *name);				// Load a bitmap from the resources (Windows-only)
+	void LoadFromResource(char *name);				// Load the texture from a resource (Windows-only)
+#else
+	// Resource-based loading not available on this platform; use file-based loaders
+#endif
 	void LoadTGA(char *name);						// Loads a targa file
 	void LoadBMP(char *name);						// Loads a bitmap file
 	void Load(char *name);							// Load the texture
@@ -64,4 +68,4 @@ public:
 
 };
 
-#endif GLTEXTURE_H
+#endif // GLTEXTURE_H

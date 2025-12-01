@@ -38,6 +38,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <ctype.h>
 #include <stdlib.h>
 
 
@@ -57,8 +58,12 @@ GLTexture::~GLTexture()
 
 void GLTexture::Load(char *name)
 {
-	// make the texture name all lower case
-	texturename = _strlwr(_strdup(name));
+	// make the texture name all lower case (portable)
+	char *tmp = strdup(name);
+	if (tmp) {
+		for (char *p = tmp; *p; ++p) *p = (char)tolower((unsigned char)*p);
+	}
+	texturename = tmp;
 
 	// strip "'s
 	if (strstr(texturename, "\""))
@@ -71,6 +76,7 @@ void GLTexture::Load(char *name)
 		LoadTGA(texturename);
 }
 
+#ifdef _WIN32
 void GLTexture::LoadFromResource(char *name)
 {
 	// make the texture name all lower case
@@ -81,7 +87,7 @@ void GLTexture::LoadFromResource(char *name)
 		LoadBMPResource(name);
 	if(strstr(texturename, ".tga"))	
 		LoadTGAResource(name);
-}
+#endif // _WIN32
 
 void GLTexture::Use()
 {
@@ -89,46 +95,84 @@ void GLTexture::Use()
 	glBindTexture(GL_TEXTURE_2D, texture[0]);				// Bind the texture as the current one
 }
 
+// Basic BMP loader (supports uncompressed 24-bit BMP) so we don't rely on glaux
 void GLTexture::LoadBMP(char *name)
 {
-	// Create a place to store the texture
-	AUX_RGBImageRec *TextureImage[1];
+	FILE *f = fopen(name, "rb");
+	if (!f) return;
 
-	// Set the pointer to NULL
-	memset(TextureImage,0,sizeof(void *)*1);
+	unsigned char fileHeader[14];
+	if (fread(fileHeader, 1, 14, f) != 14) { fclose(f); return; }
 
-	// Load the bitmap and assign our pointer to it
-	TextureImage[0] = auxDIBImageLoad(name);
+	// Check 'BM' signature
+	if (fileHeader[0] != 'B' || fileHeader[1] != 'M') { fclose(f); return; }
 
-	// If the texture file was not found, return from the function
-	if(!TextureImage[0]) 
+	unsigned int dataOffset = *(unsigned int*)&fileHeader[10];
+
+	unsigned int infoHeaderSize;
+	if (fread(&infoHeaderSize, 1, 4, f) != 4) { fclose(f); return; }
+
+	if (infoHeaderSize != 40) {
+		// Not a BITMAPINFOHEADER we support
+		fclose(f);
 		return;
+	}
 
-	// Just in case we want to use the width and height later
-	width = TextureImage[0]->sizeX;
-	height = TextureImage[0]->sizeY;
+	int w = 0, h = 0;
+	unsigned short planes = 0, bpp = 0;
+	unsigned int compression = 0;
 
-	// Generate the OpenGL texture id
+	if (fread(&w, 4, 1, f) != 1 || fread(&h, 4, 1, f) != 1) { fclose(f); return; }
+	if (fread(&planes, 2, 1, f) != 1 || fread(&bpp, 2, 1, f) != 1) { fclose(f); return; }
+	if (fread(&compression, 4, 1, f) != 1) { fclose(f); return; }
+
+	if (compression != 0) { fclose(f); return; } // only support uncompressed
+
+	// skip rest of header until dataOffset
+	fseek(f, dataOffset, SEEK_SET);
+
+	// Only handle 24-bit BMP (3 bytes per pixel)
+	if (bpp != 24 && bpp != 32) { fclose(f); return; }
+
+	int bytesPerPixel = bpp / 8;
+	int rowSize = (w * bytesPerPixel + 3) & ~3; // padded to 4 bytes
+	unsigned char *data = (unsigned char *)malloc(rowSize * h);
+	if (!data) { fclose(f); return; }
+
+	if (fread(data, 1, rowSize * h, f) != (size_t)(rowSize * h)) { free(data); fclose(f); return; }
+
+	// BMP stores rows bottom-up -- convert to a packed RGB(A) buffer top-down and BGR->RGB
+	unsigned char *pixels = (unsigned char *)malloc(w * h * bytesPerPixel);
+	if (!pixels) { free(data); fclose(f); return; }
+
+	for (int y = 0; y < h; ++y) {
+		unsigned char* src = data + (h - 1 - y) * rowSize;
+		unsigned char* dst = pixels + (y * w * bytesPerPixel);
+		for (int x = 0; x < w; ++x) {
+			// B G R [A]
+			dst[x * bytesPerPixel + 0] = src[x * bytesPerPixel + 2]; // R
+			dst[x * bytesPerPixel + 1] = src[x * bytesPerPixel + 1]; // G
+			dst[x * bytesPerPixel + 2] = src[x * bytesPerPixel + 0]; // B
+			if (bytesPerPixel == 4)
+				dst[x * bytesPerPixel + 3] = src[x * bytesPerPixel + 3]; // A
+		}
+	}
+
+	fclose(f);
+	free(data);
+
+	width = w; height = h;
+
 	glGenTextures(1, &texture[0]);
-
-	// Bind this texture to its id
 	glBindTexture(GL_TEXTURE_2D, texture[0]);
-
-	// Use mipmapping filter
 	glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
 
-	// Generate the mipmaps
-	gluBuild2DMipmaps(GL_TEXTURE_2D, 3, TextureImage[0]->sizeX, TextureImage[0]->sizeY, GL_RGB, GL_UNSIGNED_BYTE, TextureImage[0]->data);
+	GLenum format = (bytesPerPixel == 4) ? GL_RGBA : GL_RGB;
+	// Build mipmaps
+	gluBuild2DMipmaps(GL_TEXTURE_2D, format, width, height, format, GL_UNSIGNED_BYTE, pixels);
 
-	// Cleanup
-	if (TextureImage[0])
-	{
-		if (TextureImage[0]->data)
-			free(TextureImage[0]->data);
-
-		free(TextureImage[0]);
-	}
+	free(pixels);
 }
 
 void GLTexture::LoadTGA(char *name)
@@ -222,8 +266,7 @@ void GLTexture::LoadTGA(char *name)
 	// Cleanup
 	free(imageData);
 }
-
-
+#ifdef _WIN32
 void GLTexture::LoadBMPResource(char *name)
 {
 	// Find the bitmap in the bitmap resources
@@ -278,8 +321,9 @@ void GLTexture::LoadBMPResource(char *name)
 	// Cleanup
 	free(buffer);
 	free(bmp);
-}
+#endif // _WIN32
 
+#ifdef _WIN32
 void GLTexture::LoadTGAResource(char *name)
 {
 	// struct to cast the resource into
@@ -373,7 +417,7 @@ void GLTexture::LoadTGAResource(char *name)
 	free(buffer);
 	free(top);
 }
-
+#endif // _WIN32
 void GLTexture::BuildColorTexture(unsigned char r, unsigned char g, unsigned char b)
 {
 	unsigned char data[12];	// a 2x2 texture at 24 bits
